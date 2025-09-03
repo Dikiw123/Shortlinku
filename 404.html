@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mengarahkan…</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    body{font:16px system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;line-height:1.4;display:grid;place-items:center;height:100dvh;margin:0;background:#0b1220;color:#e6edf3}
+    .card{background:#111827;border:1px solid #1f2937;padding:24px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:720px}
+    code{background:#0b1220;border:1px solid #1f2937;padding:2px 6px;border-radius:8px}
+    a{color:#8ab4f8}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🔗 Mengarahkan…</h1>
+    <p id="status">Sedang mencari tujuan untuk <code id="slug">(slug)</code>.</p>
+    <p>Jika tidak otomatis, <a id="manual" href="#">klik di sini</a>.</p>
+    <details>
+      <summary>Debug</summary>
+      <pre id="debug"></pre>
+    </details>
+  </div>
+
+  <script>
+    (function(){
+      var BASE_PATH = "/shortlinku"; // khusus repo shortlinku
+      var LINKS_JSON = BASE_PATH + "/links.json";
+
+      function cleanPath(path){
+        try{
+          if (BASE_PATH && path.startsWith(BASE_PATH)) {
+            path = path.slice(BASE_PATH.length);
+          }
+          path = path.replace(/^\/+/, "").replace(/\/+$/, "");
+          return decodeURIComponent(path);
+        }catch(e){return path}
+      }
+
+      var pathname = cleanPath(location.pathname);
+      var slug = pathname;
+      document.getElementById('slug').textContent = slug || '(root)';
+
+      function fallbackDirect(){
+        var m = slug.match(/^go\/(.+)$/);
+        if(m){ return decodeURIComponent(m[1]); }
+        var q = new URLSearchParams(location.search);
+        if(q.has('to')){ return q.get('to'); }
+        return null;
+      }
+
+      var debugEl = document.getElementById('debug');
+      function logDebug(obj){
+        try{ debugEl.textContent = JSON.stringify(obj, null, 2); }catch(e){}
+      }
+
+      fetch(LINKS_JSON + '?t=' + Date.now())
+        .then(function(res){ if(!res.ok) throw new Error('Gagal memuat links.json'); return res.json(); })
+        .then(function(map){
+          logDebug({slug: slug, mapKeys: Object.keys(map)});
+          var dest = map[slug];
+          if(!dest){ dest = fallbackDirect(); }
+
+          if(dest && /^https?:\/\//i.test(dest)){
+            document.getElementById('status').textContent = 'Menuju ' + dest;
+            var a = document.getElementById('manual');
+            a.href = dest;
+            location.replace(dest);
+          } else {
+            document.getElementById('status').innerHTML = 'Link tidak ditemukan untuk <code>' + (slug||'(root)') + '</code>.';
+            document.getElementById('manual').remove();
+          }
+        })
+        .catch(function(err){
+          logDebug({error: String(err)});
+          var dest = fallbackDirect();
+          if(dest){ location.replace(dest); return; }
+          document.getElementById('status').textContent = 'Tidak dapat memuat links.json. Coba lagi nanti.';
+        });
+    })();
+  </script>
+</body>
+</html>
